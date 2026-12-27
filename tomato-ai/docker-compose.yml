@@ -1,0 +1,11 @@
+x-s: &s
+  build: .
+  env_file: .env
+  environment: {DB_PATH: /data/tomato.db, GATEWAY_URL: "http://gateway:8000"}
+  volumes: ["data:/data"]
+services:
+  gateway: {<<: *s, command: "uvicorn app.gateway:app --host 0.0.0.0 --port 8000", ports: ["8000:8000"]}
+  control: {<<: *s, command: "uvicorn app.control:app --host 0.0.0.0 --port 8001", ports: ["8001:8001"]}
+  worker: {<<: *s, command: "python -m app.worker"}
+  agent: {<<: *s, command: "uvicorn app.agent:app --host 0.0.0.0 --port 8002", ports: ["8002:8002"]}
+volumes: {data: {}}

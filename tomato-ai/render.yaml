@@ -1,0 +1,9 @@
+services:
+  - type: web
+    name: tomato-ai-platform
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - {key: ADMIN_TOKEN, sync: false}
+      - {key: DEMO_KEY, generateValue: true}

@@ -1,0 +1,15 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tomato AI Platform</title>
+<style>:root{color-scheme:light dark}body{font:15px/1.5 system-ui;max-width:860px;margin:auto;padding:16px}h1{color:#d62f1f}input,button{font:inherit;padding:8px;margin:2px}input{min-width:min(340px,100%)}pre{border:1px solid #8886;padding:8px;overflow:auto;max-height:320px;white-space:pre-wrap}</style>
+<h1>Tomato AI Platform</h1>
+<h2>Refund agent</h2><p>Try ORD-101 (refund), ORD-102 (escalate) or ORD-103 (escalate).</p>
+<input id="m" value="My food in ORD-101 arrived damaged"><button onclick="ask()">Ask for refund</button><pre id="a"></pre>
+<h2>Admin</h2><input id="t" type="password" placeholder="Admin token"><button onclick="load()">Show overview</button>
+<p><button onclick="chaos(true)">Take mock provider down</button><button onclick="chaos(false)">Restore it</button><button onclick="evals()">Run eval of v1 and v2</button></p><pre id="o">Enter the admin token to see teams, budgets, routes, prompts, traces and evals.</pre>
+<script>
+const $=i=>document.getElementById(i);
+async function call(u,b,o){try{const r=await fetch(u,{method:b?'POST':'GET',headers:{'Content-Type':'application/json','x-admin-token':$('t').value},body:b&&JSON.stringify(b)});$(o).textContent=JSON.stringify(await r.json(),null,2)}catch(e){$(o).textContent='Request failed: '+e.message}}
+const ask=()=>call('/agent/refund',{message:$('m').value},'a');
+const load=()=>call('/admin/overview',null,'o');
+const chaos=d=>call('/admin/chaos',{provider:'mock',down:d},'o');
+const evals=()=>call('/admin/evals',{prompt:'refund-agent',versions:[1,2],models:['smart','fast'],cases:[{input:'Where is ORD-101?',expect:'ORD-101'}]},'o');
+</script></html>
