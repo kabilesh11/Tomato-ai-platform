@@ -1,15 +1,57 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tomato AI Platform</title>
-<style>:root{color-scheme:light dark}body{font:15px/1.5 system-ui;max-width:860px;margin:auto;padding:16px}h1{color:#d62f1f}input,button{font:inherit;padding:8px;margin:2px}input{min-width:min(340px,100%)}pre{border:1px solid #8886;padding:8px;overflow:auto;max-height:320px;white-space:pre-wrap}</style>
-<h1>Tomato AI Platform</h1>
-<h2>Refund agent</h2><p>Try ORD-101 (refund), ORD-102 (escalate) or ORD-103 (escalate).</p>
-<input id="m" value="My food in ORD-101 arrived damaged"><button onclick="ask()">Ask for refund</button><pre id="a"></pre>
-<h2>Admin</h2><input id="t" type="password" placeholder="Admin token"><button onclick="load()">Show overview</button>
-<p><button onclick="chaos(true)">Take mock provider down</button><button onclick="chaos(false)">Restore it</button><button onclick="evals()">Run eval of v1 and v2</button></p><pre id="o">Enter the admin token to see teams, budgets, routes, prompts, traces and evals.</pre>
-<script>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tomato AI Control Room</title>
+<style>
+:root{color-scheme:light dark;--bg:#f6f8f5;--card:#fff;--ink:#17241c;--line:#cfd8d0;--red:#c4301c;--leaf:#1d7a45}
+@media(prefers-color-scheme:dark){:root{--bg:#101a14;--card:#18251d;--ink:#e8f0e9;--line:#33453a;--red:#ff7a65;--leaf:#62cf8e}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif}
+main{max-width:1000px;margin:auto;padding:20px}h1{font-size:2rem;margin:0;color:var(--red)}
+section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-top:16px;overflow-x:auto}h2{margin:0 0 8px;font-size:1.15rem}
+input,button{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:3px}
+button{cursor:pointer}.go{background:var(--leaf);color:var(--card)}input.wide{width:min(100%,420px)}
+.pipe{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}.pipe span{border:1px solid var(--line);border-radius:99px;padding:4px 12px}.pipe .on{border-color:var(--leaf);color:var(--leaf);font-weight:600}
+.reply{font-size:1.1rem;font-weight:600}table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:6px;border-bottom:1px solid var(--line);vertical-align:top}
+.bar{height:10px;background:var(--line);border-radius:9px}.bar i{display:block;height:100%;background:var(--red);border-radius:9px}.bad{color:var(--red)}
+</style></head><body><main>
+<h1>Tomato AI Control Room</h1><p>One gateway for every team. Ask for a refund, break a provider, and watch what happens.</p>
+<section><h2>Refund desk</h2>
+<button data-q="My food in ORD-101 arrived damaged">Small damaged order</button><button data-q="ORD-102 came damaged, refund me">Expensive order</button><button data-q="ORD-103 was late">Old late order</button><br>
+<input id="m" class="wide" aria-label="Your message" value="My food in ORD-101 arrived damaged. My number is 9876543210"><button class="go" id="ask">Send</button>
+<div class="pipe" id="pipe"></div><div class="reply" id="reply" aria-live="polite"></div></section>
+<section><h2>Operator access</h2><input id="t" type="password" placeholder="Admin token" aria-label="Admin token"><button class="go" id="open">Open dashboard</button><button id="drill">Run outage drill</button><div id="status" aria-live="polite"></div></section>
+<div id="dash" hidden>
+<section><h2>Team budgets</h2><div id="teams"></div><input id="tn" placeholder="New team name" aria-label="Team name"><input id="tb" type="number" value="2" min="0.1" step="0.1" aria-label="Budget in USD"><button id="add">Create team</button><div id="key"></div></section>
+<section><h2>Prompt versions</h2><table id="prompts"></table></section>
+<section><h2>Evals</h2><button id="eval">Compare v1 and v2</button><table id="evals"></table></section>
+<section><h2>Recent traces (personal data hidden)</h2><table id="traces"></table></section>
+</div></main><script>
 const $=i=>document.getElementById(i);
-async function call(u,b,o){try{const r=await fetch(u,{method:b?'POST':'GET',headers:{'Content-Type':'application/json','x-admin-token':$('t').value},body:b&&JSON.stringify(b)});$(o).textContent=JSON.stringify(await r.json(),null,2)}catch(e){$(o).textContent='Request failed: '+e.message}}
-const ask=()=>call('/agent/refund',{message:$('m').value},'a');
-const load=()=>call('/admin/overview',null,'o');
-const chaos=d=>call('/admin/chaos',{provider:'mock',down:d},'o');
-const evals=()=>call('/admin/evals',{prompt:'refund-agent',versions:[1,2],models:['smart','fast'],cases:[{input:'Where is ORD-101?',expect:'ORD-101'}]},'o');
-</script></html>
+function el(tag,text,cls){const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e}
+function row(cells,head){const r=el('tr');cells.forEach(c=>{const d=el(head?'th':'td');d.append(c);r.append(d)});return r}
+async function api(url,body){
+ const r=await fetch(url,{method:body?'POST':'GET',headers:{'Content-Type':'application/json','x-admin-token':$('t').value},body:body&&JSON.stringify(body)});
+ const d=await r.json();if(!r.ok)throw Error(d.error?.message||d.detail||r.status);return d}
+const safe=fn=>async()=>{try{await fn()}catch(e){$('status').textContent='That did not work: '+e.message;$('status').className='bad'}};
+function say(t){$('status').textContent=t;$('status').className=''}
+async function ask(){
+ $('reply').textContent='Working…';$('pipe').replaceChildren();
+ try{const d=await api('/agent/refund',{message:$('m').value});
+  ['message',...d.steps,d.provider?'answered by '+d.provider:'handed off'].forEach(s=>$('pipe').append(el('span',s.replaceAll('_',' '),'on')));
+  $('reply').textContent=d.reply;return d}
+ catch(e){$('reply').textContent='The request failed: '+e.message}}
+async function load(){
+ const d=await api('/admin/overview');$('dash').hidden=false;
+ $('teams').replaceChildren(...d.teams.map(t=>{const w=el('div'),b=el('div','','bar'),i=el('i');i.style.width=Math.min(100,t.spent/t.budget*100)+'%';b.append(i);w.append(el('div',`${t.name}: $${t.spent} of $${t.budget}`),b);return w}));
+ $('prompts').replaceChildren(row(['Version','Text','Status'],true),...d.prompts.map(p=>{let s='Live';if(!p.live){s=el('button','Make live');s.onclick=safe(async()=>{await api('/admin/prompts/live',{name:p.name,version:p.version});await load()})}return row([`${p.name} v${p.version}`,p.content,s])}));
+ $('evals').replaceChildren(row(['Run','Status','Scores'],true),...d.evals.map(e=>{const r=JSON.parse(e.result||'[]');return row(['#'+e.id,e.status,Array.isArray(r)?r.map(x=>`v${x.version} ${x.model}: ${x.passed}/${x.total}`).join(', '):r.error])}));
+ $('traces').replaceChildren(row(['Time','Served by','Fallbacks','ms','Input'],true),...d.traces.map(t=>row([new Date(t.ts*1000).toLocaleTimeString(),t.provider,t.fallbacks.join(', ')||'none',String(t.ms),t.input.slice(-160)])));
+}
+$('ask').onclick=ask;
+document.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>{$('m').value=b.dataset.q;ask()});
+$('open').onclick=safe(async()=>{await load();say('Dashboard updated.')});
+$('drill').onclick=safe(async()=>{
+ await api('/admin/chaos',{provider:'mock',down:true});say('Main mock provider is down. Sending a refund request…');
+ let d;try{d=await ask()}finally{await api('/admin/chaos',{provider:'mock',down:false})}
+ await new Promise(r=>setTimeout(r,2000));await load();
+ say(d?`Drill finished. The answer came from ${d.provider}, and the main provider is restored.`:'Drill failed, and the main provider is restored.')});
+$('add').onclick=safe(async()=>{const d=await api('/admin/teams',{name:$('tn').value.trim(),budget:+$('tb').value});await load();$('key').textContent=`Key for ${d.name} (shown once): ${d.api_key}`});
+$('eval').onclick=safe(async()=>{await api('/admin/evals',{prompt:'refund-agent',versions:[1,2],models:['smart','fast'],cases:[{input:'Where is ORD-101?',expect:'ORD-101'}]});say('Eval queued…');await new Promise(r=>setTimeout(r,4000));await load();say('Eval results updated.')});
+</script></body></html>
